@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f0f0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="습관">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <title>습관 트래커</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    :root {
+      --bg: #0f0f0f;
+      --card: #161616;
+      --card2: #1c1c1c;
+      --border: #252525;
+      --border2: #2e2e2e;
+      --text: #f0f0f0;
+      --sub: #a0a0a0;
+      --muted: #555;
+      --accent: #7c6cf8;
+      --accent-dim: rgba(124,108,248,0.12);
+      --green: #4ade80;
+      --green-dim: rgba(74,222,128,0.12);
+      --red: #f87171;
+      --amber: #fbbf24;
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sat: env(safe-area-inset-top, 0px);
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; overflow: hidden; }
+
+    .app { display: flex; flex-direction: column; height: 100dvh; max-width: 430px; margin: 0 auto; position: relative; }
+
+    /* ── Header ── */
+    .header {
+      padding: 16px 20px 12px;
+      padding-top: calc(16px + var(--sat));
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .header-left {}
+    .header-sub { font-size: 12px; color: var(--muted); letter-spacing: 0.3px; margin-bottom: 2px; }
+    .header-title { font-size: 22px; font-weight: 700; letter-spacing: -0.4px; }
+    .header-ring { position: relative; width: 46px; height: 46px; flex-shrink: 0; }
+    .header-ring svg { transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: var(--border2); stroke-width: 4; }
+    .ring-fill { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+    .ring-pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--accent); }
+
+    /* ── Content ── */
+    .content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 14px 16px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .content::-webkit-scrollbar { display: none; }
+    .spacer { height: 14px; }
+
+    /* Tab switching */
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; animation: tabIn 0.22s ease; }
+    @keyframes tabIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ── Cards ── */
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 10px; }
+    .card-label { font-size: 11px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+
+    /* ── Checklist items ── */
+    .check-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; }
+    .check-row:first-of-type { padding-top: 0; }
+    .check-row:last-of-type { border-bottom: none; padding-bottom: 0; }
+    .check-row:active { opacity: 0.7; }
+
+    .cb { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border2); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: background 0.2s, border-color 0.2s; }
+    .cb svg { opacity: 0; transform: scale(0.4); transition: all 0.18s cubic-bezier(0.34,1.56,0.64,1); }
+    .cb.on { background: var(--accent); border-color: var(--accent); }
+    .cb.on svg { opacity: 1; transform: scale(1); }
+
+    .check-label { flex: 1; font-size: 15px; transition: color 0.2s; }
+    .check-row.done .check-label { color: var(--muted); text-decoration: line-through; }
+    .check-time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    /* ── Tab bar ── */
+    .tab-bar {
+      display: flex; background: var(--card); border-top: 1px solid var(--border);
+      padding-bottom: var(--sab); flex-shrink: 0;
+    }
+    .tab-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 9px 0 10px; background: none; border: none; cursor: pointer; color: var(--muted); transition: color 0.2s; gap: 4px; }
+    .tab-btn.active { color: var(--accent); }
+    .tab-icon { font-size: 22px; line-height: 1; }
+    .tab-label { font-size: 10px; font-weight: 600; letter-spacing: 0.3px; }
+
+    /* ── Exercise ── */
+    .ex-stat { display: flex; align-items: flex-end; gap: 6px; margin-bottom: 10px; }
+    .ex-count { font-size: 44px; font-weight: 800; color: var(--accent); line-height: 1; }
+    .ex-meta { padding-bottom: 4px; }
+    .ex-goal { font-size: 15px; font-weight: 600; color: var(--text); }
+    .ex-status { font-size: 12px; color: var(--sub); margin-top: 2px; }
+
+    .bar-track { height: 5px; background: var(--border2); border-radius: 3px; margin-bottom: 14px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.4s ease; }
+
+    .day-grid { display: flex; gap: 5px; }
+    .day-btn {
+      flex: 1; padding: 8px 0; border-radius: 12px; border: 1px solid var(--border);
+      background: none; color: var(--sub); font-size: 11px; font-weight: 600;
+      cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px;
+      transition: all 0.18s; user-select: none;
+    }
+    .day-btn:active { transform: scale(0.94); }
+    .day-btn.today { border-color: var(--accent); color: var(--accent); }
+    .day-btn.ex-done { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .day-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; transition: opacity 0.2s; opacity: 0; }
+    .day-btn.ex-done .day-dot { opacity: 1; }
+
+    .memo-ta {
+      width: 100%; min-height: 100px; background: var(--card2);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; color: var(--text); font-size: 14px; line-height: 1.6;
+      resize: none; outline: none; font-family: inherit;
+    }
+    .memo-ta:focus { border-color: var(--accent); }
+    .memo-ta::placeholder { color: var(--muted); }
+
+    /* ── Records ── */
+    .diary-ta {
+      width: 100%; min-height: 140px; background: none;
+      border: none; color: var(--text); font-size: 14px; line-height: 1.7;
+      resize: none; outline: none; font-family: inherit;
+    }
+    .diary-ta::placeholder { color: var(--muted); }
+
+    .list-add-row { display: flex; gap: 8px; margin-top: 10px; }
+    .list-inp {
+      flex: 1; background: var(--card2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 12px; color: var(--text);
+      font-size: 14px; outline: none; font-family: inherit;
+    }
+    .list-inp:focus { border-color: var(--accent); }
+    .list-inp::placeholder { color: var(--muted); }
+    .add-confirm {
+      background: var(--accent); border: none; border-radius: 10px;
+      padding: 0 16px; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .add-confirm:active { opacity: 0.8; }
+
+    .list-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .list-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .list-item:first-child { padding-top: 0; }
+    .list-text { flex: 1; font-size: 14px; line-height: 1.4; }
+    .list-text.strike { color: var(--muted); text-decoration: line-through; }
+    .del-btn { background: none; border: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; flex-shrink: 0; }
+    .del-btn:hover { color: var(--red); }
+
+    .sq-cb { width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--border2); flex-shrink: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.18s, border-color 0.18s; }
+    .sq-cb svg { opacity: 0; transform: scale(0.4); transition: all 0.18s cubic-bezier(0.34,1.56,0.64,1); }
+    .sq-cb.on { background: var(--accent); border-color: var(--accent); }
+    .sq-cb.on svg { opacity: 1; transform: scale(1); }
+
+    .wish-star { font-size: 14px; flex-shrink: 0; }
+
+    .empty-hint { text-align: center; padding: 18px 0 8px; color: var(--muted); font-size: 13px; }
+
+    /* ── Goals ── */
+    .rings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .ring-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px 10px 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .ring-wrap { position: relative; width: 68px; height: 68px; }
+    .ring-wrap svg { transform: rotate(-90deg); }
+    .r-bg { fill: none; stroke: var(--border2); stroke-width: 5; }
+    .r-fill { fill: none; stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+    .ring-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; }
+    .ring-name { font-size: 12px; color: var(--sub); font-weight: 500; }
+
+    .goal-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .goal-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .goal-item:first-child { padding-top: 0; }
+    .goal-text { flex: 1; font-size: 14px; }
+    .goal-text.strike { color: var(--muted); text-decoration: line-through; }
+
+    /* ── Misc ── */
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .all-done-badge { display: inline-flex; align-items: center; gap: 4px; background: var(--green-dim); color: var(--green); border-radius: 8px; padding: 3px 8px; font-size: 11px; font-weight: 600; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="header-sub" id="hDate"></div>
+      <div class="header-title" id="hGreet"></div>
+    </div>
+    <div class="header-ring">
+      <svg width="46" height="46" viewBox="0 0 46 46">
+        <circle class="ring-bg" cx="23" cy="23" r="19"/>
+        <circle class="ring-fill" id="hRingFill" cx="23" cy="23" r="19"
+          stroke-dasharray="119.4" stroke-dashoffset="119.4"/>
+      </svg>
+      <div class="ring-pct" id="hRingPct">0%</div>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- ① 아침 -->
+    <div class="tab-pane active" id="pane-morning">
+      <div class="spacer"></div>
+      <div class="card">
+        <div class="card-label">아침 루틴</div>
+        <div class="check-row" data-section="morning" data-key="wakeUp">
+          <div class="cb" id="cb-morning-wakeUp"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          <span class="check-label">7시 기상</span>
+          <span class="check-time">07:00</span>
+        </div>
+        <div class="check-row" data-section="morning" data-key="sunscreen">
+          <div class="cb" id="cb-morning-sunscreen"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          <span class="check-label">선크림 바르기</span>
+        </div>
+        <div class="check-row" data-section="morning" data-key="roomCleanup">
+          <div class="cb" id="cb-morning-roomCleanup"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          <span class="check-label">방 정리</span>
+        </div>
+        <div class="check-row" data-section="morning" data-key="lunchRetouch">
+          <div class="cb" id="cb-morning-lunchRetouch"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          <span class="check-label">점심 리터치</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ② 저녁 -->
+    <div class="tab-pane" id="pane-evening">
+      <div class="spacer"></div>
+      <div class="card">
+        <div class="card-label">저녁 루틴</div>
+        <div class="check-row" data-section="evening" data-key="phoneOff">
+          <div class="cb" id="cb-evening-phoneOff"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          <span class="check-label">폰 끄기</span>
+          <span class="check-time">00:30</span>
+        </div>
+        <div class="check-row" data-section="evening" data-key="roomCheck">
+          <div class="cb" id="cb-evening-roomCheck"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          <span class="check-label">방 정리 확인</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ③ 운동 -->
+    <div class="tab-pane" id="pane-exercise">
+      <div class="spacer"></div>
+      <div class="card">
+        <div class="card-label">이번 주 운동</div>
+        <div class="ex-stat">
+          <div class="ex-count" id="exCount">0</div>
+          <div class="ex-meta">
+            <div class="ex-goal">/ 4회 목표</div>
+            <div class="ex-status" id="exStatus">시작해볼까요?</div>
+          </div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="exBar" style="width:0%"></div></div>
+        <div class="day-grid" id="dayGrid"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">오늘 운동 메모</div>
+        <textarea class="memo-ta" id="exMemo" rows="4" placeholder="오늘 한 운동을 기록해요..."></textarea>
+      </div>
+    </div>
+
+    <!-- ④ 기록 -->
+    <div class="tab-pane" id="pane-records">
+      <div class="spacer"></div>
+      <div class="card">
+        <div class="card-label">일기</div>
+        <textarea class="diary-ta" id="diaryTa" placeholder="오늘 하루를 기록해요..."></textarea>
+      </div>
+      <div class="card">
+        <div class="card-label">해야 할 것</div>
+        <div id="todoList"></div>
+        <div class="list-add-row">
+          <input class="list-inp" id="todoInp" type="text" placeholder="할 일 추가...">
+          <button class="add-confirm" onclick="addTodo()">추가</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">사고 싶은 것</div>
+        <div id="wishList"></div>
+        <div class="list-add-row">
+          <input class="list-inp" id="wishInp" type="text" placeholder="갖고 싶은 것 추가...">
+          <button class="add-confirm" onclick="addWish()">추가</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⑤ 목표 -->
+    <div class="tab-pane" id="pane-goals">
+      <div class="spacer"></div>
+      <div class="rings-grid" id="ringsGrid"></div>
+      <div class="card">
+        <div class="card-label">이번 주 목표</div>
+        <div id="weekGoalList"></div>
+        <div class="list-add-row">
+          <input class="list-inp" id="weekGoalInp" type="text" placeholder="주간 목표 추가...">
+          <button class="add-confirm" onclick="addWeekGoal()">추가</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">이번 달 목표</div>
+        <div id="monthGoalList"></div>
+        <div class="list-add-row">
+          <input class="list-inp" id="monthGoalInp" type="text" placeholder="월간 목표 추가...">
+          <button class="add-confirm" onclick="addMonthGoal()">추가</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">연간 위시리스트</div>
+        <div id="yearWishList"></div>
+        <div class="list-add-row">
+          <input class="list-inp" id="yearWishInp" type="text" placeholder="올해 이루고 싶은 것...">
+          <button class="add-confirm" onclick="addYearWish()">추가</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+
+  <!-- Tab Bar -->
+  <nav class="tab-bar">
+    <button class="tab-btn active" onclick="goTab('morning')">
+      <span class="tab-icon">☀️</span>
+      <span class="tab-label">아침</span>
+    </button>
+    <button class="tab-btn" onclick="goTab('evening')">
+      <span class="tab-icon">🌙</span>
+      <span class="tab-label">저녁</span>
+    </button>
+    <button class="tab-btn" onclick="goTab('exercise')">
+      <span class="tab-icon">💪</span>
+      <span class="tab-label">운동</span>
+    </button>
+    <button class="tab-btn" onclick="goTab('records')">
+      <span class="tab-icon">📝</span>
+      <span class="tab-label">기록</span>
+    </button>
+    <button class="tab-btn" onclick="goTab('goals')">
+      <span class="tab-icon">🎯</span>
+      <span class="tab-label">목표</span>
+    </button>
+  </nav>
+
+</div><!-- /app -->
+
+<script>
+/* ─── Utils ─────────────────────────────────────── */
+const esc = t => { const d = document.createElement('div'); d.appendChild(document.createTextNode(t)); return d.innerHTML; };
+
+function dateKey(d) { return d.toISOString().split('T')[0]; }
+function weekKey(d) {
+  const c = new Date(d);
+  const day = c.getDay();
+  c.setDate(c.getDate() - (day === 0 ? 6 : day - 1));
+  c.setHours(0,0,0,0);
+  return dateKey(c);
+}
+function monthKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+function yearKey(d) { return String(d.getFullYear()); }
+function weekDays(d) {
+  const ws = new Date(d);
+  const day = ws.getDay();
+  ws.setDate(ws.getDate() - (day === 0 ? 6 : day - 1));
+  ws.setHours(0,0,0,0);
+  return Array.from({length:7}, (_,i) => { const dd = new Date(ws); dd.setDate(ws.getDate()+i); return dd; });
+}
+
+/* ─── State ──────────────────────────────────────── */
+const KEY = 'habit-v2';
+const DAY_KO = ['일','월','화','수','목','금','토'];
+
+let S; // loaded data
+function fresh() {
+  return { morning:{}, evening:{}, exercise:{}, records:{},
+           goals:{ weekly:{}, monthly:{}, annual:{} } };
+}
+function load() {
+  try { const r = localStorage.getItem(KEY); if(r) { const p=JSON.parse(r); return Object.assign(fresh(),p,{goals:Object.assign(fresh().goals,p.goals||{})}); } } catch(e){}
+  return fresh();
+}
+function save() { try { localStorage.setItem(KEY,JSON.stringify(S)); } catch(e){} }
+
+S = load();
+
+/* ─── Dates ──────────────────────────────────────── */
+const NOW   = new Date();
+const TODAY = dateKey(NOW);
+const WKEY  = weekKey(NOW);
+const MKEY  = monthKey(NOW);
+const YKEY  = yearKey(NOW);
+
+/* ─── Tab switching ──────────────────────────────── */
+let curTab = 'morning';
+function goTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-'+name).classList.add('active');
+  document.querySelectorAll('.tab-btn')[['morning','evening','exercise','records','goals'].indexOf(name)].classList.add('active');
+  curTab = name;
+  if (name==='exercise') renderExercise();
+  if (name==='records')  renderRecords();
+  if (name==='goals')    renderGoals();
+}
+
+/* ─── Header ─────────────────────────────────────── */
+function initHeader() {
+  const h = NOW.getHours();
+  const g = h<5?'좋은 새벽이에요':h<12?'좋은 아침이에요':h<18?'좋은 오후예요':'좋은 저녁이에요';
+  const wdays=['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+  document.getElementById('hGreet').textContent = g;
+  document.getElementById('hDate').textContent = `${NOW.getMonth()+1}월 ${NOW.getDate()}일 ${wdays[NOW.getDay()]}`;
+  updateHeaderRing();
+}
+
+function updateHeaderRing() {
+  const pct = calcTodayPct();
+  const circ = 2*Math.PI*19;
+  document.getElementById('hRingFill').setAttribute('stroke-dashoffset', circ*(1-pct/100));
+  document.getElementById('hRingPct').textContent = pct+'%';
+}
+
+/* ─── Completion calc ────────────────────────────── */
+const MK = ['wakeUp','sunscreen','roomCleanup','lunchRetouch'];
+const EK = ['phoneOff','roomCheck'];
+
+function dayScore(dk) {
+  const m=S.morning[dk]||{}, e=S.evening[dk]||{};
+  const done = MK.filter(k=>m[k]).length + EK.filter(k=>e[k]).length;
+  return { done, total: MK.length+EK.length };
+}
+
+function calcTodayPct() {
+  const {done,total}=dayScore(TODAY);
+  return Math.round(done/total*100);
+}
+function calcWeekPct() {
+  const days=weekDays(NOW).filter(d=>d<=NOW);
+  const tot=days.reduce((a,d)=>{const s=dayScore(dateKey(d));return{done:a.done+s.done,total:a.total+s.total};},{done:0,total:0});
+  return tot.total?Math.round(tot.done/tot.total*100):0;
+}
+function calcMonthPct() {
+  let done=0,total=0;
+  for(let d=1;d<=NOW.getDate();d++){const s=dayScore(dateKey(new Date(NOW.getFullYear(),NOW.getMonth(),d)));done+=s.done;total+=s.total;}
+  return total?Math.round(done/total*100):0;
+}
+function calcYearPct() {
+  let done=0,total=0;
+  const startOfYear=new Date(NOW.getFullYear(),0,1);
+  for(let d=new Date(startOfYear);d<=NOW;d.setDate(d.getDate()+1)){const s=dayScore(dateKey(new Date(d)));done+=s.done;total+=s.total;}
+  return total?Math.round(done/total*100):0;
+}
+
+/* ─── Checklist (morning/evening) ───────────────── */
+function initChecklist() {
+  document.querySelectorAll('.check-row').forEach(row => {
+    const sec = row.dataset.section;
+    const key = row.dataset.key;
+    const cb  = document.getElementById(`cb-${sec}-${key}`);
+    applyCheck(row, cb, (S[sec][TODAY]||{})[key]||false);
+    row.addEventListener('click', () => {
+      if(!S[sec][TODAY]) S[sec][TODAY]={};
+      S[sec][TODAY][key] = !S[sec][TODAY][key];
+      save();
+      applyCheck(row, cb, S[sec][TODAY][key]);
+      updateHeaderRing();
+    });
+  });
+}
+function applyCheck(row, cb, val) {
+  cb.classList.toggle('on', val);
+  row.classList.toggle('done', val);
+}
+
+/* ─── Exercise ───────────────────────────────────── */
+function renderExercise() {
+  const days = weekDays(NOW);
+  let count = days.filter(d=>(S.exercise[dateKey(d)]||{}).done).length;
+
+  document.getElementById('exCount').textContent = count;
+  document.getElementById('exBar').style.width = Math.min(100,count/4*100)+'%';
+  const statuses = ['시작해볼까요?','잘 하고 있어요!','절반 달성!','조금만 더!','목표 달성! 🎉'];
+  document.getElementById('exStatus').textContent = statuses[Math.min(count,4)];
+
+  const grid = document.getElementById('dayGrid');
+  grid.innerHTML = '';
+  days.forEach(d => {
+    const dk = dateKey(d);
+    const isToday = dk===TODAY;
+    const done = (S.exercise[dk]||{}).done;
+    const btn = document.createElement('button');
+    btn.className = 'day-btn'+(isToday?' today':'')+(done?' ex-done':'');
+    btn.innerHTML = `<span>${DAY_KO[d.getDay()]}</span><div class="day-dot"></div>`;
+    btn.addEventListener('click', () => {
+      if(!S.exercise[dk]) S.exercise[dk]={};
+      S.exercise[dk].done = !S.exercise[dk].done;
+      save();
+      renderExercise();
+    });
+    grid.appendChild(btn);
+  });
+
+  const memo = document.getElementById('exMemo');
+  memo.value = (S.exercise[TODAY]||{}).memo||'';
+  memo.oninput = () => {
+    if(!S.exercise[TODAY]) S.exercise[TODAY]={};
+    S.exercise[TODAY].memo = memo.value;
+    save();
+  };
+}
+
+/* ─── Records ────────────────────────────────────── */
+function renderRecords() {
+  const rec = S.records[TODAY]||{};
+  const diary = document.getElementById('diaryTa');
+  diary.value = rec.diary||'';
+  diary.oninput = () => {
+    if(!S.records[TODAY]) S.records[TODAY]={};
+    S.records[TODAY].diary = diary.value;
+    save();
+  };
+  renderTodos();
+  renderWishes();
+}
+
+function renderTodos() {
+  const items = (S.records[TODAY]||{}).todos||[];
+  const el = document.getElementById('todoList');
+  if(!items.length){el.innerHTML='<div class="empty-hint">할 일을 추가해보세요</div>';return;}
+  el.innerHTML = items.map((t,i)=>`
+    <div class="list-item">
+      <div class="sq-cb ${t.done?'on':''}" onclick="toggleTodo(${i})">
+        <svg width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      </div>
+      <span class="list-text ${t.done?'strike':''}">${esc(t.text)}</span>
+      <button class="del-btn" onclick="deleteTodo(${i})">×</button>
+    </div>`).join('');
+}
+
+function addTodo() {
+  const inp=document.getElementById('todoInp');
+  const text=inp.value.trim(); if(!text) return;
+  if(!S.records[TODAY]) S.records[TODAY]={};
+  if(!S.records[TODAY].todos) S.records[TODAY].todos=[];
+  S.records[TODAY].todos.push({text,done:false});
+  save(); inp.value=''; renderTodos();
+}
+function toggleTodo(i) {
+  S.records[TODAY].todos[i].done=!S.records[TODAY].todos[i].done;
+  save(); renderTodos();
+}
+function deleteTodo(i) {
+  S.records[TODAY].todos.splice(i,1);
+  save(); renderTodos();
+}
+
+function renderWishes() {
+  const items = (S.records[TODAY]||{}).wishlist||[];
+  const el = document.getElementById('wishList');
+  if(!items.length){el.innerHTML='<div class="empty-hint">갖고 싶은 것을 추가해보세요</div>';return;}
+  el.innerHTML = items.map((w,i)=>`
+    <div class="list-item">
+      <span class="wish-star">✨</span>
+      <span class="list-text">${esc(w.text)}</span>
+      <button class="del-btn" onclick="deleteWish(${i})">×</button>
+    </div>`).join('');
+}
+function addWish() {
+  const inp=document.getElementById('wishInp');
+  const text=inp.value.trim(); if(!text) return;
+  if(!S.records[TODAY]) S.records[TODAY]={};
+  if(!S.records[TODAY].wishlist) S.records[TODAY].wishlist=[];
+  S.records[TODAY].wishlist.push({text});
+  save(); inp.value=''; renderWishes();
+}
+function deleteWish(i) {
+  S.records[TODAY].wishlist.splice(i,1);
+  save(); renderWishes();
+}
+
+/* ─── Goals ──────────────────────────────────────── */
+function makeRing(pct, label, color) {
+  const r=28, circ=2*Math.PI*r;
+  const off=circ*(1-pct/100);
+  return `
+    <div class="ring-card">
+      <div class="ring-wrap">
+        <svg width="68" height="68" viewBox="0 0 68 68">
+          <circle class="r-bg" cx="34" cy="34" r="${r}"/>
+          <circle class="r-fill" cx="34" cy="34" r="${r}"
+            stroke="${color}" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/>
+        </svg>
+        <div class="ring-num" style="color:${color}">${pct}%</div>
+      </div>
+      <div class="ring-name">${label}</div>
+    </div>`;
+}
+
+function renderGoals() {
+  document.getElementById('ringsGrid').innerHTML =
+    makeRing(calcTodayPct(),'오늘','#7c6cf8') +
+    makeRing(calcWeekPct(),'이번 주','#4ade80') +
+    makeRing(calcMonthPct(),'이번 달','#f59e0b') +
+    makeRing(calcYearPct(),'올해','#f472b6');
+
+  renderGoalList('weekly',WKEY,'weekGoalList','weekGoalInp');
+  renderGoalList('monthly',MKEY,'monthGoalList','monthGoalInp');
+  renderYearWishes();
+}
+
+function renderGoalList(type, key, listId, inpId) {
+  const items = (S.goals[type]&&S.goals[type][key])||[];
+  const el = document.getElementById(listId);
+  if(!items.length){el.innerHTML='<div class="empty-hint">목표를 추가해보세요</div>';return;}
+  el.innerHTML = items.map((g,i)=>`
+    <div class="goal-item">
+      <div class="sq-cb ${g.done?'on':''}" onclick="toggleGoal('${type}','${key}',${i},'${listId}','${inpId}')">
+        <svg width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      </div>
+      <span class="goal-text ${g.done?'strike':''}">${esc(g.text)}</span>
+      <button class="del-btn" onclick="deleteGoal('${type}','${key}',${i},'${listId}','${inpId}')">×</button>
+    </div>`).join('');
+}
+
+function addWeekGoal() {
+  const inp=document.getElementById('weekGoalInp');
+  const text=inp.value.trim(); if(!text) return;
+  if(!S.goals.weekly[WKEY]) S.goals.weekly[WKEY]=[];
+  S.goals.weekly[WKEY].push({text,done:false});
+  save(); inp.value=''; renderGoalList('weekly',WKEY,'weekGoalList','weekGoalInp');
+}
+function addMonthGoal() {
+  const inp=document.getElementById('monthGoalInp');
+  const text=inp.value.trim(); if(!text) return;
+  if(!S.goals.monthly[MKEY]) S.goals.monthly[MKEY]=[];
+  S.goals.monthly[MKEY].push({text,done:false});
+  save(); inp.value=''; renderGoalList('monthly',MKEY,'monthGoalList','monthGoalInp');
+}
+function toggleGoal(type,key,i,listId,inpId) {
+  S.goals[type][key][i].done=!S.goals[type][key][i].done;
+  save(); renderGoalList(type,key,listId,inpId);
+}
+function deleteGoal(type,key,i,listId,inpId) {
+  S.goals[type][key].splice(i,1);
+  save(); renderGoalList(type,key,listId,inpId);
+}
+
+function renderYearWishes() {
+  const items=(S.goals.annual&&S.goals.annual[YKEY])||[];
+  const el=document.getElementById('yearWishList');
+  if(!items.length){el.innerHTML='<div class="empty-hint">올해 이루고 싶은 것을 적어보세요</div>';return;}
+  el.innerHTML=items.map((w,i)=>`
+    <div class="list-item">
+      <span class="wish-star">⭐</span>
+      <span class="list-text">${esc(w.text)}</span>
+      <button class="del-btn" onclick="deleteYearWish(${i})">×</button>
+    </div>`).join('');
+}
+function addYearWish() {
+  const inp=document.getElementById('yearWishInp');
+  const text=inp.value.trim(); if(!text) return;
+  if(!S.goals.annual) S.goals.annual={};
+  if(!S.goals.annual[YKEY]) S.goals.annual[YKEY]=[];
+  S.goals.annual[YKEY].push({text});
+  save(); inp.value=''; renderYearWishes();
+}
+function deleteYearWish(i) {
+  S.goals.annual[YKEY].splice(i,1);
+  save(); renderYearWishes();
+}
+
+/* ─── Enter key shortcuts ────────────────────────── */
+['todoInp','wishInp','weekGoalInp','monthGoalInp','yearWishInp'].forEach(id => {
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.addEventListener('keydown',e=>{ if(e.key==='Enter') el.nextElementSibling && el.nextElementSibling.click(); });
+});
+document.getElementById('todoInp').addEventListener('keydown',e=>{ if(e.key==='Enter') addTodo(); });
+document.getElementById('wishInp').addEventListener('keydown',e=>{ if(e.key==='Enter') addWish(); });
+document.getElementById('weekGoalInp').addEventListener('keydown',e=>{ if(e.key==='Enter') addWeekGoal(); });
+document.getElementById('monthGoalInp').addEventListener('keydown',e=>{ if(e.key==='Enter') addMonthGoal(); });
+document.getElementById('yearWishInp').addEventListener('keydown',e=>{ if(e.key==='Enter') addYearWish(); });
+
+/* ─── Boot ───────────────────────────────────────── */
+initHeader();
+initChecklist();
+renderExercise();
+
+/* ─── Service Worker ─────────────────────────────── */
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

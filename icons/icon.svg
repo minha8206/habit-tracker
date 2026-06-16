@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#141414"/>
+  <!-- background circle -->
+  <circle cx="256" cy="230" r="130" fill="none" stroke="#252525" stroke-width="22"/>
+  <!-- progress arc ~75% -->
+  <circle cx="256" cy="230" r="130" fill="none" stroke="#7c6cf8" stroke-width="22"
+    stroke-linecap="round" stroke-dasharray="816" stroke-dashoffset="204"
+    transform="rotate(-90 256 230)"/>
+  <!-- checkmark -->
+  <polyline points="190,230 236,278 330,184"
+    stroke="white" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- label -->
+  <text x="256" y="420" text-anchor="middle"
+    font-family="-apple-system, 'Helvetica Neue', sans-serif"
+    font-size="62" font-weight="700" fill="#555555" letter-spacing="2">습관</text>
+</svg>
